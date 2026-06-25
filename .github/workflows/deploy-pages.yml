@@ -31,6 +31,13 @@ jobs:
       - name: Build self-contained map
         run: python build_map.py
 
+      # enablement: true turns on GitHub Pages (source = Actions) on first run,
+      # so the deploy step below does not 404 before Pages is enabled by hand.
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
       - name: Assemble Pages site
         run: |
           mkdir -p public
