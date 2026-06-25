@@ -23,6 +23,11 @@ country-to-country **draw network** on hover.
   polygons. Edges are **directional (away → host, arrowheads)**; width and a
   **sequential green ramp** both encode the pair weight — deliberately distinct
   from the red↔blue node scale. Non-incident countries fade to keep focus.
+- **Direction toggle** (`Away games` / `Home games`): shows one direction at a time
+  to avoid clutter. *Away* = the selected country playing away (arrows point
+  outward to its hosts); *Home* = others playing away at it (arrows point inward).
+  A live caption spells out exactly what is shown, e.g. *"England playing away → 33
+  hosts"*.
 - **Click to pin** an ego-network so it persists; click it again or click empty
   space to clear.
 - **Min-games switch (≥ 1 / ≥ 2 games)**: toggles between the two supplied

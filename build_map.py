@@ -377,8 +377,12 @@ APP_JS = r"""
     var stat = "mean";        // "mean" | "median"
     var minG2 = false;        // false = >=1 game, true = >=2 games
     var showAll = false;
+    var dir = "away";         // "away" = focus is the away team; "home" = focus is the host
     var pinned = null;        // pinned node index or null
     var hovered = null;       // currently displayed ego index or null
+
+    // is edge e in the active direction for focus i?
+    function inDir(e, i) { return dir === "away" ? e.a === i : e.b === i; }
 
     // adjacency for ego networks
     var adj = [];
@@ -387,11 +391,11 @@ APP_JS = r"""
 
     function edgeVisible(e) { return minG2 ? e.g2 : true; }
 
-    // node index -> set of partner indices under current filter
+    // node index -> set of partner indices under current games + direction filter
     function neighborsOf(i) {
       var set = {};
       adj[i].forEach(function (e) {
-        if (!edgeVisible(e)) return;
+        if (!edgeVisible(e) || !inDir(e, i)) return;
         set[e.a === i ? e.b : e.a] = true;
       });
       return set;
@@ -526,7 +530,7 @@ APP_JS = r"""
         if (showAll) {
           D.edges.forEach(function (e) { if (edgeVisible(e)) { drawEdge(e, 0.45, false); shown++; } });
         }
-        updateCount(shown);
+        readout(null, shown);
         return;
       }
 
@@ -541,14 +545,14 @@ APP_JS = r"""
         }
       });
       adj[focus].forEach(function (e) {
-        if (!edgeVisible(e)) return;
+        if (!edgeVisible(e) || !inDir(e, focus)) return;
         drawEdge(e, 0.92, true);
         shown++;
       });
       // emphasise the focus outline
       var fs = baseStyle(focus); fs = Object.assign({}, fs, { weight: 2.5, color: "#111" });
       setStyle(focus, fs);
-      updateCount(shown);
+      readout(focus, shown);
     }
 
     // ---------- interaction ----------
@@ -563,8 +567,20 @@ APP_JS = r"""
     map.on("zoomend", function () { render(); });   // re-fit pixel-space arrowheads
 
     // ---------- controls ----------
-    function updateCount(n) {
+    function readout(focus, n) {
       document.getElementById("edgecount").textContent = n;
+      var info = document.getElementById("egoinfo");
+      if (focus === null) {
+        info.innerHTML = showAll ? "Showing all edges."
+                                 : "Pick a country to see its draw network.";
+        return;
+      }
+      var nm = D.nodes[focus].name;
+      if (dir === "away") {
+        info.innerHTML = "<b>" + nm + "</b> playing away &rarr; " + n + " host" + (n === 1 ? "" : "s");
+      } else {
+        info.innerHTML = n + " visitor" + (n === 1 ? "" : "s") + " playing away &rarr; <b>" + nm + "</b>";
+      }
     }
     document.getElementById("statToggle").addEventListener("change", function (e) {
       stat = e.target.checked ? "median" : "mean";
@@ -581,6 +597,17 @@ APP_JS = r"""
     });
     document.getElementById("allToggle").addEventListener("change", function (e) {
       showAll = e.target.checked;
+      render();
+    });
+    var dirSeg = document.getElementById("dirSeg");
+    dirSeg.addEventListener("click", function (e) {
+      var btn = e.target.closest ? e.target.closest("button") : null;
+      if (!btn) return;
+      dir = btn.getAttribute("data-dir");
+      var btns = dirSeg.querySelectorAll("button");
+      for (var j = 0; j < btns.length; j++) {
+        if (btns[j] === btn) { btns[j].className = "on"; } else { btns[j].className = ""; }
+      }
       render();
     });
 
@@ -643,6 +670,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <style>
   html, body {{ margin: 0; height: 100%; font-family: system-ui, Segoe UI, Arial, sans-serif; }}
   #map {{ position: absolute; inset: 0; background: #aadaff; }}
+  /* Remove the browser focus outline that boxes a clicked/pinned country. */
+  .leaflet-container .leaflet-interactive:focus,
+  .leaflet-container svg:focus,
+  .leaflet-container path:focus {{ outline: none; }}
   .panel {{
     position: absolute; z-index: 1000; background: rgba(255,255,255,0.95);
     border: 1px solid #c8c8c8; border-radius: 8px; padding: 10px 12px;
@@ -660,6 +691,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     bottom: 3px; background: #fff; transition: .2s; border-radius: 50%; }}
   input:checked + .slider {{ background: #4a7fb5; }}
   input:checked + .slider:before {{ transform: translateX(20px); }}
+  .seg {{ display: inline-flex; border: 1px solid #4a7fb5; border-radius: 6px; overflow: hidden; }}
+  .seg button {{ border: 0; background: #fff; color: #4a7fb5; padding: 3px 9px;
+                 font-size: 12px; cursor: pointer; font-family: inherit; }}
+  .seg button.on {{ background: #4a7fb5; color: #fff; }}
+  .seg button + button {{ border-left: 1px solid #4a7fb5; }}
   .ramp {{ height: 12px; border-radius: 3px; border: 1px solid #aaa; margin: 3px 0; }}
   .ticks {{ display: flex; justify-content: space-between; font-size: 11px; color: #444; }}
   .muted {{ color: #666; font-size: 11px; }}
@@ -689,13 +725,23 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </div>
 
   <div class="row">
+    <span>Show:</span>
+    <div class="seg" id="dirSeg">
+      <button type="button" data-dir="away" class="on"
+              title="The selected country playing away at others (arrows point outward)">Away games</button>
+      <button type="button" data-dir="home"
+              title="Other countries playing away at the selected country (arrows point inward)">Home games</button>
+    </div>
+  </div>
+
+  <div class="row">
     <label class="switch"><input type="checkbox" id="allToggle"><span class="slider"></span></label>
     <span>Show all edges</span>
   </div>
 
   <div class="muted sec">
-    Hover a country for its draw network (away&nbsp;&rarr;&nbsp;host).
-    Click to pin; click empty space to clear.<br>
+    Hover a country; click to pin (click empty space to clear).<br>
+    <span id="egoinfo">Pick a country to see its draw network.</span><br>
     Visible edges: <b class="k" id="edgecount">0</b>
   </div>
 </div>
