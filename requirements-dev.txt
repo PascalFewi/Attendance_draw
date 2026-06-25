@@ -1,0 +1,5 @@
+# Optional: headless verification of the generated HTML (see README "Testing").
+#   pip install -r requirements-dev.txt
+#   python -m playwright install chromium
+-r requirements.txt
+playwright>=1.40

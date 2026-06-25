@@ -1,0 +1,14 @@
+# Build cache: downloaded Natural Earth + Leaflet assets and test screenshots.
+# Regenerated on demand by build_map.py (needs network the first time).
+data/_cache/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.virtualenvs/
+
+# OS / editor
+.DS_Store
+Thumbs.db

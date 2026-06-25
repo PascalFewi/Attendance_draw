@@ -1,0 +1,4 @@
+# Build-time dependency. Geometry and Leaflet are fetched from the web by
+# build_map.py using only the Python standard library (urllib), so pandas is
+# the only third-party package needed to (re)generate the map.
+pandas>=2.0
